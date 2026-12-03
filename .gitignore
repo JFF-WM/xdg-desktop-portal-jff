@@ -1,14 +1,28 @@
-# Rust
+# Allow only directories and current root files
+/*
+!/*/
+!/.gitignore
+!/build.rs
+!/Cargo.lock
+!/Cargo.toml
+!/config.example
+!/install.sh
+!/LICENSE
+!/Makefile
+!/README.md
+
+# Build artifacts
 /target/
 **/*.rs.bk
 *.pdb
 
-# Cargo
-Cargo.lock
+# Lockfile - remove this line if you ship binaries
+# Cargo.lock
 
 # IDE / editor
 .idea/
 .vscode/
+*.iml
 *.swp
 *.swo
 *~
@@ -17,21 +31,12 @@ Cargo.lock
 .DS_Store
 Thumbs.db
 
-# Logs
+# Local jff files
+/jff.log
+*.kdl.bak
+backups/
+
+# Trace / log output
 *.log
-
-# Local env / secrets
-.env
-.env.local
-
-# Build artifacts that may sneak in
-*.o
-*.a
-*.so
-*.dylib
-*.dll
-*.exe
-
-# macOS
-.AppleDouble
-.LSOverride
+perf.data*
+callgrind.out.*
