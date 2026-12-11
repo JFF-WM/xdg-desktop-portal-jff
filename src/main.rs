@@ -25,6 +25,7 @@ mod config;
 mod dbus;
 mod inhibit;
 mod model;
+mod screenshot;
 mod stream;
 mod wayland;
 
@@ -82,6 +83,13 @@ fn main() -> Result<()> {
             .context("could not export the ScreenCast object")?
             .serve_at(OBJECT_PATH, inhibit::Inhibit::new(backend.clone()))
             .context("could not export the Inhibit object")?
+            .serve_at(
+                OBJECT_PATH,
+                screenshot::Screenshot {
+                    backend: backend.clone(),
+                },
+            )
+            .context("could not export the Screenshot object")?
             .build()
             .await
             .with_context(|| {

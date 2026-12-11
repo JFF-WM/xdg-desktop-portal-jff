@@ -222,6 +222,36 @@ pub fn force_opaque(buf: &mut [u8], stride: usize, width: usize, rows: usize) {
     }
 }
 
+/// Rows of a picture as PNG wants them: tightly packed, red first. `rows` rows of `width`
+/// 4-byte B,G,R,A/X pixels (`stride` bytes apart) become `width * 3` bytes a row (RGB) or, with
+/// `keep_alpha`, `width * 4` (RGBA). Rows that would fall outside `src` are left out, so the
+/// result can be shorter than asked.
+pub fn bgrx_to_png_rows(
+    src: &[u8],
+    stride: usize,
+    width: usize,
+    rows: usize,
+    keep_alpha: bool,
+) -> Vec<u8> {
+    let out_px = if keep_alpha { 4 } else { 3 };
+    let mut out = Vec::with_capacity(width * rows * out_px);
+    if stride < width * 4 {
+        return out;
+    }
+    for y in 0..rows {
+        let Some(row) = src.get(y * stride..y * stride + width * 4) else {
+            break;
+        };
+        for px in row.chunks_exact(4) {
+            out.extend_from_slice(&[px[2], px[1], px[0]]);
+            if keep_alpha {
+                out.push(px[3]);
+            }
+        }
+    }
+    out
+}
+
 /// Debug only: what a picture holds, sampled (about 4096 pixels). Tells a black picture
 /// (rgb all 0) from a transparent one (alpha all 0).
 pub fn pixel_stats(buf: &[u8], stride: usize, width: usize, rows: usize) -> String {

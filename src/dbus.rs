@@ -26,13 +26,13 @@ use crate::model::{self, ChoiceError, Source, CURSOR_HIDDEN, CURSOR_METADATA};
 use crate::stream::{self, PwStream};
 use crate::wayland::{self, CaptureEvent};
 
-const RESPONSE_OK: u32 = 0;
-const RESPONSE_CANCELLED: u32 = 1;
-const RESPONSE_OTHER: u32 = 2;
+pub(crate) const RESPONSE_OK: u32 = 0;
+pub(crate) const RESPONSE_CANCELLED: u32 = 1;
+pub(crate) const RESPONSE_OTHER: u32 = 2;
 
-type Results = HashMap<String, OwnedValue>;
+pub(crate) type Results = HashMap<String, OwnedValue>;
 
-fn value<'a>(v: impl Into<Value<'a>>) -> OwnedValue {
+pub(crate) fn value<'a>(v: impl Into<Value<'a>>) -> OwnedValue {
     OwnedValue::try_from(v.into()).expect("a value without file descriptors")
 }
 
@@ -148,14 +148,14 @@ async fn close_session(backend: &Arc<Backend>, path: &str, emit_closed: bool) {
 // Request: only there so the frontend can cancel a `Start` that waits for the picker.
 
 #[derive(Default)]
-struct Cancel {
+pub(crate) struct Cancel {
     cancelled: AtomicBool,
     /// The picker's process id while it runs.
     picker: AtomicI32,
 }
 
 impl Cancel {
-    fn cancel(&self) {
+    pub(crate) fn cancel(&self) {
         self.cancelled.store(true, Ordering::SeqCst);
         let pid = self.picker.load(Ordering::SeqCst);
         if pid > 0 {
@@ -164,13 +164,13 @@ impl Cancel {
         }
     }
 
-    fn is_cancelled(&self) -> bool {
+    pub(crate) fn is_cancelled(&self) -> bool {
         self.cancelled.load(Ordering::SeqCst)
     }
 }
 
-struct RequestObject {
-    cancel: Arc<Cancel>,
+pub(crate) struct RequestObject {
+    pub(crate) cancel: Arc<Cancel>,
 }
 
 #[interface(name = "org.freedesktop.impl.portal.Request")]
@@ -601,7 +601,11 @@ fn open_pipewire_socket() -> Result<zbus::zvariant::OwnedFd, String> {
 
 /// Show the picker `lines` (one per source) and return what it printed. A picker that exits with
 /// an error counts as a cancel: most print nothing and exit 1 on Escape.
-fn run_picker(chooser: &[String], lines: &str, cancel: &Cancel) -> Result<String, String> {
+pub(crate) fn run_picker(
+    chooser: &[String],
+    lines: &str,
+    cancel: &Cancel,
+) -> Result<String, String> {
     let Some((program, args)) = chooser.split_first() else {
         return Err("no picker is configured".into());
     };

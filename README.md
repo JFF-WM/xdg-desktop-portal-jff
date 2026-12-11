@@ -2,8 +2,8 @@
 
 An xdg-desktop-portal **ScreenCast** backend for jff that can share a **single window** (or a
 monitor) with OBS, browsers (WebRTC) and any other app that uses the ScreenCast portal. It is also
-the **Inhibit** backend: apps can keep the screen on or hold off suspend and logout (see
-[Inhibit](#inhibit)).
+the **Inhibit** backend (apps can keep the screen on or hold off suspend and logout, see
+[Inhibit](#inhibit)) and the **Screenshot** backend (see [Screenshot](#screenshot)).
 
 `xdg-desktop-portal-wlr` only shares monitors and regions, so OBS offers no window source with
 it. jff-portal reads pictures through `ext-image-copy-capture-v1` and
@@ -66,6 +66,25 @@ To use it, route it in `~/.config/xdg-desktop-portal/jff-portals.conf` next to S
 
 ```
 org.freedesktop.impl.portal.Inhibit=jff;gtk
+```
+
+## Screenshot
+
+`org.freedesktop.impl.portal.Screenshot` takes one picture through the same capture the ScreenCast
+side uses and saves it as a PNG in `Screenshots/` inside your pictures directory
+(`XDG_PICTURES_DIR` from `user-dirs.dirs`, else `~/Pictures`), named `Screenshot from <date>
+<time>.png`. The app gets the file's URI.
+
+- An app that asks for an **interactive** screenshot gets the picker with every monitor and window.
+- Any other request shoots the only monitor, or, with several, shows the picker with the monitors:
+  there is no single picture of a whole multi-monitor desktop.
+- A monitor is saved opaque; a window keeps its transparency.
+- `PickColor` is not supported (it answers with a failure).
+
+Route it in `jff-portals.conf`:
+
+```
+org.freedesktop.impl.portal.Screenshot=jff;wlr;gtk
 ```
 
 ## The picker
