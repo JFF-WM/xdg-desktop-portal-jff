@@ -16,15 +16,19 @@ use std::sync::{Arc, Mutex};
 use anyhow::{anyhow, Context as _, Result};
 use wayland_client::globals::{registry_queue_init, GlobalList, GlobalListContents};
 use wayland_client::protocol::wl_buffer::{self, WlBuffer};
+use wayland_client::protocol::wl_compositor::WlCompositor;
 use wayland_client::protocol::wl_output::{self, WlOutput};
 use wayland_client::protocol::wl_pointer::{self, WlPointer};
 use wayland_client::protocol::wl_seat::{self, WlSeat};
 use wayland_client::protocol::wl_registry::{self, WlRegistry};
 use wayland_client::protocol::wl_shm::{self, WlShm};
 use wayland_client::protocol::wl_shm_pool::{self, WlShmPool};
+use wayland_client::protocol::wl_surface::WlSurface;
 use wayland_client::{
     delegate_noop, event_created_child, Connection, Dispatch, Proxy, QueueHandle, WEnum,
 };
+use wayland_protocols::wp::idle_inhibit::zv1::client::zwp_idle_inhibit_manager_v1::ZwpIdleInhibitManagerV1;
+use wayland_protocols::wp::idle_inhibit::zv1::client::zwp_idle_inhibitor_v1::ZwpIdleInhibitorV1;
 use wayland_protocols::ext::foreign_toplevel_list::v1::client::ext_foreign_toplevel_handle_v1::{
     self, ExtForeignToplevelHandleV1,
 };
@@ -112,6 +116,9 @@ enum Command {
         reply: mpsc::Sender<Result<Started, String>>,
     },
     Stop(u64),
+    /// Keep the screen awake: the reply is the id to give back to `ReleaseIdle`.
+    InhibitIdle(mpsc::Sender<Result<u64, String>>),
+    ReleaseIdle(u64),
 }
 
 /// How the rest of the program talks to the Wayland thread. Cheap to clone.
@@ -160,6 +167,22 @@ impl Handle {
 
     pub fn stop(&self, id: u64) {
         let _ = self.send(Command::Stop(id));
+    }
+
+    /// Ask jff to keep the screen awake (`zwp_idle_inhibit_v1`) until `release_idle`. The
+    /// inhibitor sits on a surface of our own that has no role and no buffer: jff counts a
+    /// surface that belongs to no window as shown, so it holds for as long as it exists.
+    /// Blocks until the Wayland thread has made it.
+    pub fn inhibit_idle(&self) -> Result<u64> {
+        let (tx, rx) = mpsc::channel();
+        self.send(Command::InhibitIdle(tx))?;
+        rx.recv()
+            .context("the Wayland thread did not answer")?
+            .map_err(|e| anyhow!(e))
+    }
+
+    pub fn release_idle(&self, id: u64) {
+        let _ = self.send(Command::ReleaseIdle(id));
     }
 }
 
@@ -260,6 +283,11 @@ struct State {
     toplevels: Vec<ToplevelEntry>,
     captures: HashMap<u64, Capture>,
     next_id: u64,
+    /// For the surfaces idle inhibitors sit on.
+    compositor: Option<WlCompositor>,
+    idle_manager: Option<ZwpIdleInhibitManagerV1>,
+    /// Live idle inhibitors by id, with the surface each one is on.
+    idle_inhibitors: HashMap<u64, (ZwpIdleInhibitorV1, WlSurface)>,
 }
 
 fn connect() -> Result<(Connection, wayland_client::EventQueue<State>, State)> {
@@ -300,6 +328,14 @@ fn connect() -> Result<(Connection, wayland_client::EventQueue<State>, State)> {
         );
     }
 
+    let compositor = globals.bind(&qh, 1..=1, ()).ok();
+    let idle_manager = globals.bind(&qh, 1..=1, ()).ok();
+    if idle_manager.is_none() {
+        tracing::warn!(
+            "no zwp-idle-inhibit-manager-v1: the Inhibit portal can't keep the screen on"
+        );
+    }
+
     let mut state = State {
         shm,
         copy_manager,
@@ -312,6 +348,9 @@ fn connect() -> Result<(Connection, wayland_client::EventQueue<State>, State)> {
         toplevels: Vec::new(),
         captures: HashMap::new(),
         next_id: 1,
+        compositor,
+        idle_manager,
+        idle_inhibitors: HashMap::new(),
     };
     bind_outputs(&globals, &qh, &mut state);
     // The first roundtrip delivers the toplevels and the outputs' names, the second what the
@@ -480,6 +519,25 @@ impl State {
                 cursor_session: None,
             },
         );
+    }
+
+    fn inhibit_idle(&mut self, qh: &QueueHandle<State>) -> Result<u64, String> {
+        let (Some(compositor), Some(manager)) = (&self.compositor, &self.idle_manager) else {
+            return Err("jff does not offer zwp_idle_inhibit_manager_v1".into());
+        };
+        let surface = compositor.create_surface(qh, ());
+        let inhibitor = manager.create_inhibitor(&surface, qh, ());
+        let id = self.next_id;
+        self.next_id += 1;
+        self.idle_inhibitors.insert(id, (inhibitor, surface));
+        Ok(id)
+    }
+
+    fn release_idle(&mut self, id: u64) {
+        if let Some((inhibitor, surface)) = self.idle_inhibitors.remove(&id) {
+            inhibitor.destroy();
+            surface.destroy();
+        }
     }
 
     fn stop_capture(&mut self, id: u64) {
@@ -766,6 +824,10 @@ fn run(
                     reply,
                 } => state.start_capture(source, cursor, events, reply, &qh),
                 Command::Stop(id) => state.stop_capture(id),
+                Command::InhibitIdle(reply) => {
+                    let _ = reply.send(state.inhibit_idle(&qh));
+                }
+                Command::ReleaseIdle(id) => state.release_idle(id),
             }
         }
 
@@ -1099,3 +1161,7 @@ delegate_noop!(State: ExtImageCopyCaptureManagerV1);
 delegate_noop!(State: ExtOutputImageCaptureSourceManagerV1);
 delegate_noop!(State: ExtForeignToplevelImageCaptureSourceManagerV1);
 delegate_noop!(State: ExtImageCaptureSourceV1);
+delegate_noop!(State: WlCompositor);
+delegate_noop!(State: ignore WlSurface);
+delegate_noop!(State: ZwpIdleInhibitManagerV1);
+delegate_noop!(State: ZwpIdleInhibitorV1);

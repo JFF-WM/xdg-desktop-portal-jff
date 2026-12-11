@@ -23,6 +23,7 @@ macro_rules! jdbg {
 mod capture;
 mod config;
 mod dbus;
+mod inhibit;
 mod model;
 mod stream;
 mod wayland;
@@ -79,6 +80,8 @@ fn main() -> Result<()> {
                 },
             )
             .context("could not export the ScreenCast object")?
+            .serve_at(OBJECT_PATH, inhibit::Inhibit::new(backend.clone()))
+            .context("could not export the Inhibit object")?
             .build()
             .await
             .with_context(|| {

@@ -1,7 +1,9 @@
 # jff-portal
 
 An xdg-desktop-portal **ScreenCast** backend for jff that can share a **single window** (or a
-monitor) with OBS, browsers (WebRTC) and any other app that uses the ScreenCast portal.
+monitor) with OBS, browsers (WebRTC) and any other app that uses the ScreenCast portal. It is also
+the **Inhibit** backend: apps can keep the screen on or hold off suspend and logout (see
+[Inhibit](#inhibit)).
 
 `xdg-desktop-portal-wlr` only shares monitors and regions, so OBS offers no window source with
 it. jff-portal reads pictures through `ext-image-copy-capture-v1` and
@@ -41,6 +43,30 @@ org.freedesktop.impl.portal.ScreenCast=jff;wlr
 in it, then `systemctl --user restart xdg-desktop-portal` and restart the app.
 
 In OBS, **Sources > + > Window Capture (PipeWire)** now exists.
+
+## Inhibit
+
+`org.freedesktop.impl.portal.Inhibit` is served too. What an app asks for turns into:
+
+| Flag | What jff-portal does |
+| --- | --- |
+| idle | a `zwp_idle_inhibitor_v1` on a surface of its own (jff keeps the screen awake while it exists) |
+| suspend | a logind `sleep` inhibitor lock |
+| logout | a logind `shutdown` inhibitor lock |
+| user switch | nothing: jff and logind have no such thing |
+
+Everything is let go when the app closes its request or leaves the bus. When none of the asked-for
+kinds could be set up (for example jff lacks `zwp_idle_inhibit_manager_v1` and the app only asked
+for idle), the call fails with a D-Bus error instead of pretending, so a frontend that passes errors
+on lets the app fall back to something else
+([xdg-desktop-portal-gtk#465](https://github.com/flatpak/xdg-desktop-portal-gtk/issues/465)).
+`CreateMonitor` works, but jff has no session state to report, so no `StateChanged` is sent.
+
+To use it, route it in `~/.config/xdg-desktop-portal/jff-portals.conf` next to ScreenCast:
+
+```
+org.freedesktop.impl.portal.Inhibit=jff;gtk
+```
 
 ## The picker
 
