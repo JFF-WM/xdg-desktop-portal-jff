@@ -4,7 +4,7 @@ pkgname=xdg-desktop-portal-jff-git
 _pkgname=xdg-desktop-portal-jff
 pkgver=0.0.1
 pkgrel=1
-pkgdesc='xdg-desktop-portal ScreenCast backend for the jff compositor (share a window or a monitor)'
+pkgdesc='xdg-desktop-portal backend for the jff compositor (ScreenCast, Screenshot, Inhibit, GlobalShortcuts)'
 arch=('x86_64' 'aarch64')
 url='https://github.com/JFF-WM/xdg-desktop-portal-jff'
 license=('GPL-3.0-or-later')
@@ -12,6 +12,7 @@ depends=(
   'gcc-libs'
   'glibc'
   'libpipewire'
+  'libxkbcommon'
   'pipewire'
   'xdg-desktop-portal'
 )
@@ -23,7 +24,7 @@ makedepends=(
 )
 optdepends=(
   'jff: the compositor this portal talks to'
-  'fuzzel: default source picker (dmenu mode)'
+  'fuzzel: default picker for sources and shortcut approval (dmenu mode)'
   'wofi: alternative picker'
   'rofi: alternative picker'
   'xdg-desktop-portal-gtk: file chooser and the other portals'

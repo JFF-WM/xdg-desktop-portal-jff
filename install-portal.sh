@@ -5,7 +5,7 @@
 #   ./install.sh --no-restart   do not restart the portal services afterwards
 #   PREFIX=/usr/local ./install.sh
 #
-# Needs the PipeWire development files (libpipewire) and clang (for the bindings).
+# Needs the PipeWire development files (libpipewire), libxkbcommon and clang (for the bindings).
 set -euo pipefail
 
 cd "$(dirname "$(readlink -f "$0")")"
@@ -21,6 +21,11 @@ command -v cargo >/dev/null || {
 if command -v pkg-config >/dev/null && ! pkg-config --exists libpipewire-0.3; then
   echo "warning: libpipewire-0.3 not found by pkg-config; the build will probably fail" >&2
   echo "         (Arch/CachyOS: pacman -S pipewire clang)" >&2
+fi
+
+if command -v pkg-config >/dev/null && ! pkg-config --exists xkbcommon; then
+  echo "warning: xkbcommon not found by pkg-config; the build will probably fail" >&2
+  echo "         (Arch/CachyOS: pacman -S libxkbcommon)" >&2
 fi
 
 echo "==> building"

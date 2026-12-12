@@ -23,10 +23,18 @@ macro_rules! jdbg {
 mod capture;
 mod config;
 mod dbus;
+mod hotkey;
 mod inhibit;
 mod model;
 mod screenshot;
+mod shortcuts;
+#[cfg(test)]
+mod shortcuts_tests;
+mod store;
 mod stream;
+#[cfg(test)]
+mod testkit;
+mod trigger;
 mod wayland;
 
 use anyhow::{Context as _, Result};
@@ -67,6 +75,7 @@ fn main() -> Result<()> {
     tracing::info!("picker: {:?}", config.chooser);
 
     let wl = wayland::spawn().context("could not set up the Wayland side")?;
+    let hotkeys = hotkey::spawn().context("could not set up the hotkey side")?;
     let backend = dbus::Backend::new(wl, config);
 
     zbus::block_on(async {
@@ -90,6 +99,15 @@ fn main() -> Result<()> {
                 },
             )
             .context("could not export the Screenshot object")?
+            .serve_at(
+                OBJECT_PATH,
+                shortcuts::Shortcuts::new(
+                    hotkeys,
+                    backend.config.chooser.clone(),
+                    shortcuts::default_store_path(),
+                ),
+            )
+            .context("could not export the GlobalShortcuts object")?
             .build()
             .await
             .with_context(|| {

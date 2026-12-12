@@ -5,7 +5,7 @@
 name = "jff-portal"
 version = "0.0.1"
 edition = "2021"
-description = "xdg-desktop-portal ScreenCast backend for jff: share a window or a monitor"
+description = "xdg-desktop-portal backend for jff: ScreenCast, Screenshot, Inhibit and GlobalShortcuts"
 license = "GPL-3.0-or-later"
 publish = false
 
@@ -15,6 +15,7 @@ path = "src/main.rs"
 
 [dependencies]
 anyhow = "1"
+bitflags = "2"
 async-channel = "2"
 libc = "0.2"
 pipewire = "0.10.1"
@@ -22,8 +23,15 @@ png = "0.17"
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 wayland-client = "0.31"
+wayland-scanner = "0.31"
 wayland-protocols = { version = "0.32", features = ["client", "staging", "unstable"] }
+xkbcommon = "0.8"
 zbus = "5"
+
+[dev-dependencies]
+wayland-server = "0.31"
+futures-lite = "2"
+serde = "1"
 
 [profile.release]
 debug = "line-tables-only"
